@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calendário da Campanha</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;700&family=Cinzel:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1b1830;--card:#262040;--tile:#1f1a36;--line:#40376a;--ink:#f1ead8;--mute:#aaa2c6;--gold:#d6ad4f;--a:#4cc27f;--u:#e0605a;--m:#ebbc3b}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;color:var(--ink);background:radial-gradient(900px 420px at 50% -160px,#33295e,transparent),var(--bg);font:17px/1.45 'Alegreya Sans',system-ui,sans-serif}
+.wrap{max-width:1040px;margin:0 auto;padding:16px 14px 48px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+h1,h2,.day,.code{font-family:Cinzel,Georgia,serif;font-weight:600}
+h1{margin:0;font-size:clamp(1.5rem,5vw,2.2rem);color:var(--gold)}
+h2{margin:0 0 10px;font-size:1.15rem}
+h3{margin:0 0 2px;font-size:1rem}
+p{margin:.3em 0}
+.mute{color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.cols{display:grid;gap:14px}
+@media(min-width:900px){.cols{grid-template-columns:1.6fr 1fr;align-items:start}}
+input,button{font:inherit;color:inherit}
+input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--tile);margin:4px 0 10px}
+button{cursor:pointer;border:1px solid var(--line);background:var(--tile);border-radius:10px;padding:8px 12px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.gold{background:var(--gold);color:#22190a;border-color:var(--gold);font-weight:700}
+#loginForm{max-width:420px}
+#live{font-size:.85rem;padding:2px 10px;border-radius:99px;border:1px solid var(--line)}
+#live.ok::before,#live.bad::before{content:'● '}
+#live.ok::before{color:var(--a)}#live.bad::before{color:var(--u)}
+.brush{display:flex;flex-wrap:wrap;gap:8px}
+.brush button{border-width:2px}
+.brush [data-b=available]{border-color:var(--a)}.brush [data-b=unavailable]{border-color:var(--u)}.brush [data-b=maybe]{border-color:var(--m)}
+.brush .on{background:var(--ink);color:#1b1830;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:12px 0 8px}
+.cell{position:relative;min-height:64px;padding:4px;border:2px solid var(--line);border-radius:10px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;text-align:left;background:linear-gradient(rgba(76,194,127,var(--h)),rgba(76,194,127,var(--h))),var(--tile)}
+.cell.a{border-color:var(--a)}.cell.u{border-color:var(--u)}.cell.m{border-color:var(--m)}
+.cell.f{outline:3px solid var(--ink);outline-offset:1px}
+.cell.best .day::after{content:' ★';color:var(--gold)}
+.me{position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:.8rem;font-weight:700;color:#14101f}
+.me.a,.n.a{background:var(--a)}.me.u,.n.u{background:var(--u)}.me.m,.n.m{background:var(--m)}
+.pills{display:flex;gap:2px;flex-wrap:wrap}
+.n{font-size:.7rem;font-weight:700;padding:0 4px;border-radius:6px;color:#14101f;line-height:1.35}
+.grp{margin:10px 0}
+.grp .a{color:var(--a)}.grp .u{color:var(--u)}.grp .m{color:var(--m)}.grp .x{color:var(--mute)}
+.lvl{margin:8px 0}
+.chip{margin:3px 6px 3px 0}
+.chip.top{border-color:var(--gold);background:#3a2f12}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--gold);border-radius:14px;max-width:420px}
+dialog::backdrop{background:rgba(10,8,20,.7)}
+.code{font-size:1.6rem;letter-spacing:.08em;color:var(--gold);text-align:center;margin:12px 0}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:#1b1830;padding:10px 16px;border-radius:10px;max-width:90vw;z-index:9}
+#warn{border-color:var(--u)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Calendário da Campanha</h1>
+      <p class="mute">Marque os dias em que você pode jogar. Todos veem as respostas em tempo real.</p>
+    </div>
+    <div><span id="count" class="mute"></span> <span id="live" class="bad">Conectando…</span></div>
+  </header>
+
+  <section class="card" id="warn" hidden>
+    <b>Falta configurar o Supabase.</b> Abra o <code>index.html</code> e preencha <code>SUPABASE_URL</code> e <code>SUPABASE_ANON_KEY</code> (veja o LEIAME.md).
+  </section>
+
+  <section class="card" id="who">
+    <form id="loginForm">
+      <label>Seu nome
+        <input id="nameIn" maxlength="30" minlength="2" autocomplete="nickname" required>
+      </label>
+      <label id="codeRow" hidden>Código de edição
+        <input id="codeIn" autocomplete="off" placeholder="XXXX-XXXX-XXXX">
+      </label>
+      <button class="gold">Entrar no calendário</button>
+      <p id="loginMsg" class="mute"></p>
+    </form>
+    <div id="meBox" hidden>
+      Jogando como <b id="meName"></b>
+      <button id="showCode">🔑 Meu código</button>
+      <button id="logout">Sair</button>
+    </div>
+  </section>
+
+  <div class="cols">
+    <section class="card">
+      <h2>Marcar como</h2>
+      <div class="brush" id="brush">
+        <button data-b="available" class="on">✔ Disponível</button>
+        <button data-b="unavailable">✖ Indisponível</button>
+        <button data-b="maybe">? Talvez</button>
+        <button data-b="view">👁 Só consultar</button>
+      </div>
+      <p class="mute" id="hint"></p>
+      <div class="grid" id="grid"></div>
+      <p class="mute">Números no dia: pessoas que marcaram cada cor. Círculo no canto: a sua marcação. ★: melhores dias. Dias mais verdes têm mais gente disponível.</p>
+    </section>
+    <div>
+      <section class="card" id="detail"></section>
+      <section class="card">
+        <h2>Melhores dias para jogar</h2>
+        <div id="best"></div>
+        <p class="mute">Só conta quem marcou “Disponível”. “Talvez” aparece à parte.</p>
+      </section>
+    </div>
+  </div>
+</div>
+
+<dialog id="dlg">
+  <h2>Seu código de edição</h2>
+  <p>Guarde este código. Ele é a única forma de editar suas marcações em outro aparelho ou navegador.</p>
+  <p class="code" id="codeTxt"></p>
+  <button id="copy">Copiar</button> <button id="closeDlg" class="gold">Entendi</button>
+</dialog>
+<div id="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script id="app">
+// ===== CONFIGURE AQUI (valores em Supabase > Project Settings > API) =====
+const SUPABASE_URL = 'https://SEU-PROJETO.supabase.co';
+const SUPABASE_ANON_KEY = 'SUA-CHAVE-ANON-PUBLICA'; // chave pública (anon/publishable). NUNCA use a service_role aqui.
+// ========================================================================
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ST = {available:{t:'Disponível',i:'✔',c:'a'}, unavailable:{t:'Indisponível',i:'✖',c:'u'}, maybe:{t:'Talvez',i:'?',c:'m'}};
+const KEYS = ['available','unavailable','maybe'];
+const SKEY = 'dnd-calendario-sessao';
+const norm = c => String(c || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+const fmt = c => norm(c).replace(/(.{4})(?=.)/g, '$1-');
+
+let sb, me = null, participants = [], marks = new Map(), brush = 'available', focusDay = null;
+let pending = 0, seq = 0, queue = Promise.resolve();
+try { me = JSON.parse(localStorage.getItem(SKEY)); } catch {}
+if (!me || !me.id || !me.code) me = null;
+
+function toast(t) {
+  const el = $('#toast'); el.textContent = t; el.hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 3800);
+}
+function setLive(t, ok) { const el = $('#live'); el.textContent = t; el.className = ok ? 'ok' : 'bad'; }
+function errText(e) {
+  const m = ((e && e.message) || '') + ((e && e.code) || '');
+  if (/nome_em_uso|23505/.test(m)) return 'Esse nome já está em uso.';
+  if (/nome_invalido/.test(m)) return 'Use um nome de 2 a 30 caracteres.';
+  if (/campanha_cheia/.test(m)) return 'A campanha atingiu o limite de participantes.';
+  if (/codigo_invalido/.test(m)) return 'Nome ou código de edição incorreto.';
+  return 'Não foi possível conectar. Tente de novo.';
+}
+
+// ---- dados ----
+async function refresh() {
+  if (!sb) return;
+  if (pending > 0) return;                       // há gravação em andamento: ela chama refresh() ao terminar
+  const mine = ++seq;
+  const [p, a] = await Promise.all([
+    sb.from('participants').select('id,name').order('name'),
+    sb.from('availability').select('participant_id,day,status')
+  ]);
+  if (mine !== seq || pending > 0) return;       // resposta velha ou gravação começou no meio: descarta
+  if (p.error || a.error) { setLive('Sem conexão', false); return; }
+  participants = p.data;
+  marks = new Map(a.data.map(r => [r.participant_id + ':' + r.day, r.status]));
+  if (me && !participants.some(x => x.id === me.id)) { logout(); toast('Seu participante não existe mais. Entre de novo.'); }
+  render();
+}
+const later = (() => { let t; return () => { clearTimeout(t); t = setTimeout(refresh, 150); }; })();
+
+function save(m, d, next) {                       // fila: garante a ordem das gravações
+  pending++;
+  queue = queue
+    .then(() => sb.rpc('set_availability', {p_participant_id: m.id, p_code: m.code, p_day: d, p_status: next}))
+    .then(({error}) => { if (error) throw error; })
+    .catch(e => {
+      if (/codigo_invalido/.test(e.message || '')) { logout(); toast('Código de edição inválido. Entre de novo com nome e código.'); }
+      else toast('Não foi possível salvar. Sua marcação foi restaurada.');
+    })
+    .finally(() => { if (--pending === 0) refresh(); });
+}
+
+// ---- interação ----
+function clickDay(d) {
+  focusDay = d;
+  if (brush !== 'view') {
+    if (!me) { toast('Informe seu nome para marcar seus dias.'); $('#nameIn').focus(); return render(); }
+    const k = me.id + ':' + d;
+    const next = marks.get(k) === brush ? null : brush;   // mesmo estado de novo = remove
+    next ? marks.set(k, next) : marks.delete(k);          // resposta visual imediata
+    save(me, d, next);
+  }
+  render();
+}
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-d]'); if (!el) return;
+  if (el.classList.contains('cell')) clickDay(+el.dataset.d);
+  else { focusDay = +el.dataset.d; render(); }
+});
+$('#brush').onclick = e => {
+  const b = e.target.closest('[data-b]'); if (!b) return;
+  brush = b.dataset.b;
+  document.querySelectorAll('#brush button').forEach(x => x.classList.toggle('on', x === b));
+  render();
+};
+
+// ---- sessão ----
+function startSession(id, name, code, isNew) {
+  me = {id, name, code: norm(code)};
+  try { localStorage.setItem(SKEY, JSON.stringify(me)); } catch {}
+  $('#codeRow').hidden = true; $('#codeIn').value = ''; $('#nameIn').value = ''; $('#loginMsg').textContent = '';
+  render(); refresh();
+  if (isNew) showCode();
+}
+function logout() { me = null; try { localStorage.removeItem(SKEY); } catch {} render(); }
+function showCode() { $('#codeTxt').textContent = fmt(me.code); $('#dlg').showModal(); }
+$('#logout').onclick = logout;
+$('#showCode').onclick = showCode;
+$('#closeDlg').onclick = () => $('#dlg').close();
+$('#copy').onclick = async () => { try { await navigator.clipboard.writeText(fmt(me.code)); toast('Código copiado.'); } catch { toast('Copie manualmente o código mostrado.'); } };
+$('#loginForm').onsubmit = async e => {
+  e.preventDefault(); if (!sb) return;
+  const name = $('#nameIn').value.trim().replace(/\s+/g, ' '), code = $('#codeIn').value, msg = $('#loginMsg');
+  const needCode = () => { $('#codeRow').hidden = false; $('#codeIn').focus(); msg.textContent = 'Esse nome já existe. Se é você, digite seu código de edição. Se não, escolha outro nome.'; };
+  const exists = participants.some(p => p.name.toLowerCase() === name.toLowerCase());
+  if (exists && !norm(code)) return needCode();
+  if (exists) {
+    const {data, error} = await sb.rpc('login_participant', {p_name: name, p_code: code});
+    if (error) return void (msg.textContent = errText(error));
+    startSession(data.id, data.name, code);
+  } else {
+    const {data, error} = await sb.rpc('create_participant', {p_name: name});
+    if (error) return /nome_em_uso|23505/.test((error.message || '') + (error.code || '')) ? needCode() : void (msg.textContent = errText(error));
+    startSession(data.id, name, data.code, true);
+  }
+};
+
+// ---- desenho ----
+function render() {
+  const st = (pid, d) => marks.get(pid + ':' + d);
+  const info = [];
+  for (let d = 1; d <= 31; d++) {
+    const g = {available: [], unavailable: [], maybe: [], none: []};
+    participants.forEach(p => g[st(p.id, d) || 'none'].push(p.name));
+    info[d] = g;
+  }
+  const groups = new Map();
+  for (let d = 1; d <= 31; d++) { const n = info[d].available.length; if (n) { if (!groups.has(n)) groups.set(n, []); groups.get(n).push(d); } }
+  const levels = [...groups.keys()].sort((a, b) => b - a).slice(0, 5);
+  const top = new Set(levels.length ? groups.get(levels[0]) : []);
+  const tot = participants.length || 1;
+
+  $('#loginForm').hidden = !!me; $('#meBox').hidden = !me;
+  if (me) $('#meName').textContent = me.name;
+  $('#count').textContent = participants.length + (participants.length === 1 ? ' aventureiro' : ' aventureiros');
+  $('#hint').textContent = brush === 'view' ? 'Modo consulta: toque num dia para ver os detalhes, sem alterar nada.' : 'Toque num dia para marcar. Toque de novo no mesmo estado para remover a marcação.';
+
+  let h = '';
+  for (let d = 1; d <= 31; d++) {
+    const i = info[d], mine = me && st(me.id, d), a = i.available.length;
+    const pills = KEYS.map(k => i[k].length ? `<span class="n ${ST[k].c}" title="${ST[k].t}">${i[k].length}</span>` : '').join('');
+    h += `<button class="cell ${mine ? ST[mine].c : ''} ${d === focusDay ? 'f' : ''} ${top.has(d) ? 'best' : ''}" style="--h:${(.5 * a / tot).toFixed(2)}" data-d="${d}" aria-pressed="${!!mine}" aria-label="Dia ${d}: ${mine ? ST[mine].t : 'sem marcação'}. ${a} disponíveis">`
+       + `<span class="day">${d}</span>${mine ? `<span class="me ${ST[mine].c}">${ST[mine].i}</span>` : ''}<span class="pills">${pills}</span></button>`;
+  }
+  $('#grid').innerHTML = h;
+
+  const f = focusDay;
+  if (!f) $('#detail').innerHTML = '<h2>Detalhes do dia</h2><p class="mute">Toque num dia para ver quem pode jogar.</p>';
+  else {
+    const i = info[f], n = i.available.length;
+    const row = (k, t, ic, c) => `<div class="grp"><h3 class="${c}">${ic} ${t} (${i[k].length})</h3><p>${i[k].length ? i[k].map(esc).join(', ') : '<span class="mute">Ninguém</span>'}</p></div>`;
+    $('#detail').innerHTML = `<h2>Dia ${f}</h2>` + row('available', 'Disponíveis', '✔', 'a') + row('unavailable', 'Indisponíveis', '✖', 'u')
+      + row('maybe', 'Talvez', '?', 'm') + row('none', 'Sem resposta', '–', 'x')
+      + `<p><b>Total de disponíveis: ${n} ${n === 1 ? 'pessoa' : 'pessoas'}</b></p>`;
+  }
+
+  $('#best').innerHTML = levels.length
+    ? levels.map((n, k) => `<div class="lvl"><b>${n} ${n === 1 ? 'disponível' : 'disponíveis'}</b><div>`
+        + groups.get(n).map(d => `<button class="chip ${k === 0 ? 'top' : ''}" data-d="${d}">Dia ${d}${info[d].maybe.length ? ` <small>(+${info[d].maybe.length} talvez)</small>` : ''}</button>`).join('')
+        + '</div></div>').join('')
+    : '<p class="mute">Ninguém marcou “Disponível” ainda. Seja o primeiro!</p>';
+}
+
+// ---- início ----
+render();
+if (/SEU-PROJETO|SUA-CHAVE/.test(SUPABASE_URL + SUPABASE_ANON_KEY)) {
+  $('#warn').hidden = false; setLive('Sem configuração', false);
+} else {
+  sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  refresh();
+  sb.channel('dnd-calendario')
+    .on('postgres_changes', {event: '*', schema: 'public', table: 'availability'}, later)
+    .on('postgres_changes', {event: '*', schema: 'public', table: 'participants'}, later)
+    .subscribe(s => { const ok = s === 'SUBSCRIBED'; setLive(ok ? 'Ao vivo' : 'Reconectando…', ok); if (ok) refresh(); });
+  setInterval(refresh, 30000);                                        // reserva caso o Realtime caia
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+}
+</script>
+</body>
+</html>
